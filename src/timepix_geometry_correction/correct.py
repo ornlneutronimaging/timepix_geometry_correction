@@ -3,7 +3,7 @@ from matplotlib import pyplot as plt
 from scipy.ndimage import shift
 
 from timepix_geometry_correction.config import default_config_timepix1
-from timepix_geometry_correction.loading import load_tiff_image
+from timepix_geometry_correction.loading import _validate_image_size, _validate_tiff_size, load_tiff_image
 
 chip_size = (256, 256)
 
@@ -38,7 +38,7 @@ class TimepixGeometryCorrection:
     Parameters
     ----------
     raw_images : numpy.ndarray or list of numpy.ndarray, optional
-        One or more 512 × 512 raw detector images provided as arrays.
+        One or more 512 × 512 detector images with the chip gap removed.
     images_path : str or list of str, optional
         File path(s) to TIFF images on disk.  Mutually exclusive with
         *raw_images*.
@@ -112,7 +112,7 @@ class TimepixGeometryCorrection:
         Raises
         ------
         ValueError
-            If neither raw images nor image paths were provided at init.
+            If no input was provided or a 514 × 514 image includes the chip gap.
         """
         """Run the full correction pipeline on every loaded image.
 
@@ -141,6 +141,8 @@ class TimepixGeometryCorrection:
         """
 
         if self.list_images is not None:
+            for image in self.list_images:
+                _validate_image_size(image.shape)
             self.chip_size = (self.list_images[0].shape[0] // 2, self.list_images[0].shape[1] // 2)
             first_image = self.apply_correction(self.list_images[0])
 
@@ -155,6 +157,8 @@ class TimepixGeometryCorrection:
         elif self.list_images_path is not None:
             # Load the raw image from the specified path and perform correction
             raw_image = load_tiff_image(self.list_images_path[0])
+            for path in self.list_images_path[1:]:
+                _validate_tiff_size(path)
             self.chip_size = (raw_image.shape[0] // 2, raw_image.shape[1] // 2)
 
             corrected_image = self.apply_correction(raw_image)
@@ -195,6 +199,7 @@ class TimepixGeometryCorrection:
         numpy.ndarray
             The corrected image with inter-chip gaps filled.
         """
+        _validate_image_size(image.shape)
         image = self.apply_shift_correction(image, self.config)
         image = self.apply_interpolation_correction(image, self.config)
         return image
@@ -211,7 +216,8 @@ class TimepixGeometryCorrection:
         ----------
         image : numpy.ndarray
             A 2-D raw detector image.  NaN and Inf values are replaced
-            with 0 before processing.
+            with 0 before processing. Integer, boolean and float16 images
+            are converted to float64 before shifting.
         shift_config : dict
             Per-chip offset dictionary.  Each entry must contain
             ``"xoffset"`` (column shift) and ``"yoffset"`` (row shift)
@@ -224,8 +230,13 @@ class TimepixGeometryCorrection:
             Image with each chip shifted to its corrected position.
             Gaps created by the shifts are zero-filled at this stage.
         """
+        _validate_image_size(image.shape)
         image[np.isnan(image)] = 0
         image[np.isinf(image)] = 0
+
+        # Shift returns the input dtype, which would round fractional counts.
+        if image.dtype.kind in "biu" or image.dtype.type is np.float16:
+            image = image.astype(np.float64)
 
         h, w = image.shape[0] // 2, image.shape[1] // 2
 
@@ -274,6 +285,7 @@ class TimepixGeometryCorrection:
             Width of the gap (number of pixel columns) between chip 2
             and chip 1.
         """
+        _validate_image_size(filled.shape)
         if x_gap_top > 0:
             left = filled[0:h, w - 1]
             right = filled[0:h, w + x_gap_top]
@@ -300,6 +312,7 @@ class TimepixGeometryCorrection:
             Height of the gap (number of pixel rows) between chip 2
             and chip 3.
         """
+        _validate_image_size(filled.shape)
         if y_gap_left > 0:
             above = filled[h - 1, 0:w]
             below = filled[h + y_gap_left, 0:w]
@@ -331,6 +344,7 @@ class TimepixGeometryCorrection:
             Maximum horizontal gap across both top and bottom chip pairs.
             Used to avoid overwriting the corner intersection region.
         """
+        _validate_image_size(filled.shape)
         if y_gap_right > 0:
             above = filled[h - 1, w + max_x_gap : 2 * w]
             below = filled[h + y_gap_right, w + max_x_gap : 2 * w]
@@ -362,6 +376,7 @@ class TimepixGeometryCorrection:
             Maximum vertical gap across both left and right chip pairs.
             Used to avoid overwriting the corner intersection region.
         """
+        _validate_image_size(filled.shape)
         if x_gap_bot > 0:
             left = filled[h + max_y_gap : 2 * h, w - 1]
             right = filled[h + max_y_gap : 2 * h, w + x_gap_bot]
@@ -398,6 +413,7 @@ class TimepixGeometryCorrection:
         - **bottom-left** : ``filled[h+max_y_gap, w-1]`` (chip 3 edge)
         - **bottom-right**: ``filled[h+max_y_gap, w+max_x_gap]`` (chip 4 corner)
         """
+        _validate_image_size(filled.shape)
         if max_x_gap > 0 and max_y_gap > 0:
             tl = filled[h - 1, w - 1]  # chip 2 corner
             tr = filled[h - 1, w + max_x_gap]  # chip 1 side
@@ -448,6 +464,7 @@ class TimepixGeometryCorrection:
         interpolate_vertical_chip3_chip4_gap : Step 4.
         interpolate_corner_intersection : Step 5.
         """
+        _validate_image_size(image.shape)
         filled = image.copy().astype(float)
         h, w = chip_size
 

@@ -5,3 +5,11 @@
 ## Getting Started
 
 The following tool has been developed to perform chips correction on the timepix 1 and 3 detector at ORNL.
+
+Use 512 × 512 images with the chip gap removed. Raw 514 × 514 images from
+rustpix include the 2-pixel chip gap and raise `ValueError`. Remove the gap
+before correction so the chip boundaries line up.
+
+Integer, boolean and `float16` images are converted to `float64` before
+shifting to preserve fractional counts. Shifts on `float32` and `float64`
+images use the input precision. Corrected images have dtype `float64`.
