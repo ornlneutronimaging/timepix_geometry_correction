@@ -3,6 +3,7 @@ import pytest
 from PIL import Image
 from scipy.ndimage import shift
 
+from timepix_geometry_correction.config import default_config_timepix1
 from timepix_geometry_correction.correct import TimepixGeometryCorrection
 from timepix_geometry_correction.loading import load_tiff_image
 
@@ -75,8 +76,8 @@ def test_checks_all_tiff_sizes_before_correction(tmp_path, monkeypatch):
     ("method", "args"),
     [
         ("apply_correction", ()),
-        ("apply_shift_correction", ({},)),
-        ("apply_interpolation_correction", ({},)),
+        ("apply_shift_correction", (default_config_timepix1,)),
+        ("apply_interpolation_correction", (default_config_timepix1,)),
         ("interpolate_vertical_chip2_chip1_gap", (256, 256, 1)),
         ("interpolate_horizontal_chip2_chip3_gap", (256, 256, 1)),
         ("interpolate_horizontal_chip1_chip4_gap", (256, 256, 1, 1)),
@@ -86,10 +87,11 @@ def test_checks_all_tiff_sizes_before_correction(tmp_path, monkeypatch):
 )
 def test_direct_calls_reject_gap_before_processing(method, args):
     corrector = TimepixGeometryCorrection(raw_images=np.zeros((512, 512)))
-    image = np.full((514, 514), np.nan)
+    image = np.random.default_rng(42).random((514, 514))
+    original = image.copy()
     with pytest.raises(ValueError, match=GAP_ERROR):
         getattr(corrector, method)(image, *args)
-    assert np.isnan(image).all()
+    np.testing.assert_array_equal(image, original)
 
 
 @pytest.mark.parametrize("shape", [(514, 512), (512, 514), (516, 516)])

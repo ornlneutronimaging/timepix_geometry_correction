@@ -10,6 +10,7 @@ Use 512 × 512 images with the chip gap removed. Raw 514 × 514 images from
 rustpix include the 2-pixel chip gap and raise `ValueError`. Remove the gap
 before correction so the chip boundaries line up.
 
+SciPy rounds shifted values for integer images and rejects `float16` input.
 Integer, boolean and `float16` images are converted to `float64` before
-shifting to preserve fractional counts. Shifts on `float32` and `float64`
-images use the input precision. Corrected images have dtype `float64`.
+shifting. Shifts on `float32` and `float64` images use the input precision.
+Corrected images have dtype `float64`.

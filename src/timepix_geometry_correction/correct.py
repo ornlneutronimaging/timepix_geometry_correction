@@ -192,14 +192,18 @@ class TimepixGeometryCorrection:
         Parameters
         ----------
         image : numpy.ndarray
-            A 2-D raw detector image (typically 512 × 512).
+            A 2-D detector image with the chip gap removed (typically 512 × 512).
 
         Returns
         -------
         numpy.ndarray
             The corrected image with inter-chip gaps filled.
+
+        Raises
+        ------
+        ValueError
+            If the image is 514 × 514 and includes the chip gap.
         """
-        _validate_image_size(image.shape)
         image = self.apply_shift_correction(image, self.config)
         image = self.apply_interpolation_correction(image, self.config)
         return image
@@ -215,9 +219,9 @@ class TimepixGeometryCorrection:
         Parameters
         ----------
         image : numpy.ndarray
-            A 2-D raw detector image.  NaN and Inf values are replaced
-            with 0 before processing. Integer, boolean and float16 images
-            are converted to float64 before shifting.
+            A 2-D detector image with the chip gap removed. NaN and Inf
+            values are replaced with 0 before processing. Integer, boolean
+            and float16 images are converted to float64 before shifting.
         shift_config : dict
             Per-chip offset dictionary.  Each entry must contain
             ``"xoffset"`` (column shift) and ``"yoffset"`` (row shift)
@@ -229,12 +233,17 @@ class TimepixGeometryCorrection:
         new_image : numpy.ndarray
             Image with each chip shifted to its corrected position.
             Gaps created by the shifts are zero-filled at this stage.
+
+        Raises
+        ------
+        ValueError
+            If the image is 514 × 514 and includes the chip gap.
         """
         _validate_image_size(image.shape)
         image[np.isnan(image)] = 0
         image[np.isinf(image)] = 0
 
-        # Shift returns the input dtype, which would round fractional counts.
+        # Shifting rounds integer output and rejects float16 input.
         if image.dtype.kind in "biu" or image.dtype.type is np.float16:
             image = image.astype(np.float64)
 
@@ -444,7 +453,8 @@ class TimepixGeometryCorrection:
         Parameters
         ----------
         image : numpy.ndarray
-            2-D shift-corrected image containing zero-filled gaps.
+            A 2-D image with the detector chip gap removed. Gaps created
+            by the shifts are zero-filled.
         shift_config : dict
             Per-chip offset dictionary (same format as the class *config*).
             Float offsets are supported; gap sizes are computed as
@@ -455,6 +465,11 @@ class TimepixGeometryCorrection:
         filled : numpy.ndarray
             Copy of *image* with all inter-chip gaps filled by
             interpolation.
+
+        Raises
+        ------
+        ValueError
+            If the image is 514 × 514 and includes the chip gap.
 
         See Also
         --------
